@@ -1156,14 +1156,10 @@ QList<Entry*> BrowserService::searchEntries(const QString& siteUrl,
         }
     }
 
-    // Search entries matching the hostname
-    QString hostname = QUrl(siteUrl).host();
     QList<Entry*> entries;
-    do {
-        for (const auto& db : databases) {
-            entries << searchEntries(db, siteUrl, formUrl, keys, passkey);
-        }
-    } while (entries.isEmpty() && removeFirstDomain(hostname));
+    for (const auto& db : databases) {
+        entries << searchEntries(db, siteUrl, formUrl, keys, passkey);
+    }
 
     return entries;
 }
@@ -1405,23 +1401,6 @@ int BrowserService::sortPriority(const QStringList& urls, const QString& siteUrl
     }
 
     return *std::max_element(priorityList.begin(), priorityList.end());
-}
-
-bool BrowserService::removeFirstDomain(QString& hostname)
-{
-    int pos = hostname.indexOf(".");
-    if (pos < 0) {
-        return false;
-    }
-
-    // Don't remove the second-level domain if it's the only one
-    if (hostname.count(".") > 1) {
-        hostname = hostname.mid(pos + 1);
-        return !hostname.isEmpty();
-    }
-
-    // Nothing removed
-    return false;
 }
 
 /* Test if a search URL matches a custom entry. If the URL has the schema "keepassxc", some special checks will be made.
