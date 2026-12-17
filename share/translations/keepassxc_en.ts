@@ -1280,10 +1280,6 @@ Do you want to overwrite the passkey in %1 - %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>All databases connected to the extension will return matching credentials.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Search in all opened databases for matching credentials</source>
         <extracomment>Credentials mean login data requested via browser extension</extracomment>
         <translation type="unfinished"></translation>
@@ -1439,6 +1435,10 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Browsers installed using Snap or Flatpak are not supported with exception to Firefox installed using Snap.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All databases connected to the extension will return matching credentials. Each database must be connected separately.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1948,6 +1948,10 @@ Are you sure you want to continue with this file?.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Open Browser Integration settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delete the selected key?</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1970,6 +1974,14 @@ This may prevent connection to the browser plugin.</source>
     </message>
     <message>
         <source>Enable Browser Integration to access these settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The browser extension searches every open, unlocked database that is connected to it. Each database must be connected separately.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The browser extension only searches the active database tab. To also find logins in this database while another tab is active, turn on &quot;Search in all opened databases for matching credentials&quot; in Application Settings &gt; Browser Integration.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
