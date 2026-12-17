@@ -62,6 +62,7 @@ private slots:
 private:
     void updateModel();
     void settingsWarning();
+    void updateSearchAllDatabasesInfo();
     void replaceKey(const QString& prefix, const QString& oldName, const QString& newName) const;
 
 protected:

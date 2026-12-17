@@ -51,6 +51,7 @@ public:
     ~ApplicationSettingsWidget() override;
     void addSettingsPage(ISettingsPage* page);
     void loadSettings();
+    void showBrowserSettingsPage();
 
 signals:
     void settingsReset();
@@ -82,6 +83,7 @@ private:
     Qt::KeyboardModifiers m_globalAutoTypeModifiers;
     class ExtraPage;
     QList<ExtraPage> m_extraPages;
+    QWidget* m_browserSettingsWidget = nullptr;
 };
 
 #endif // KEEPASSX_SETTINGSWIDGET_H

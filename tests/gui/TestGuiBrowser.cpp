@@ -30,12 +30,16 @@
 #include <QToolBar>
 
 #include "browser/BrowserService.h"
+#include "browser/BrowserSettingsWidget.h"
 #include "config-keepassx-tests.h"
 #include "crypto/Crypto.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/FileDialog.h"
 #include "gui/MessageBox.h"
+#include "gui/MessageWidget.h"
 #include "gui/PasswordWidget.h"
+#include "gui/dbsettings/DatabaseSettingsDialog.h"
+#include "gui/dbsettings/DatabaseSettingsWidgetBrowser.h"
 #include "gui/entry/EditEntryWidget.h"
 #include "gui/entry/EntryView.h"
 
@@ -301,6 +305,52 @@ void TestGuiBrowser::testAccessConfirmDialogRejection()
     // Check that the access confirm dialog no longer exists
     auto browserAccessControlDialog = m_dbWidget->findChild<BrowserAccessControlDialog*>();
     QCOMPARE(browserAccessControlDialog, nullptr);
+}
+
+void TestGuiBrowser::testDatabaseSettingsSearchAllDatabasesInfo()
+{
+    config()->set(Config::Browser_Enabled, true);
+    config()->set(Config::Browser_SearchInAllDatabases, false);
+
+    triggerAction("actionDatabaseSettings");
+    auto* dbSettingsDialog = m_dbWidget->findChild<DatabaseSettingsDialog*>("databaseSettingsDialog");
+    QVERIFY(dbSettingsDialog);
+    auto* browserWidget = dbSettingsDialog->findChild<DatabaseSettingsWidgetBrowser*>();
+    QVERIFY(browserWidget);
+    dbSettingsDialog->setCurrentPage(dbSettingsDialog->pageIndex(browserWidget));
+    QTRY_VERIFY(browserWidget->isVisible());
+
+    auto* infoWidget = browserWidget->findChild<MessageWidget*>("searchAllDatabasesInfoWidget");
+    QVERIFY(infoWidget);
+    QTRY_VERIFY(infoWidget->isVisible());
+    QCOMPARE(infoWidget->messageType(), MessageWidget::Information);
+    QVERIFY(infoWidget->text().contains("only searches the active database tab"));
+
+    // The info button opens Application Settings at the Browser Integration page
+    QCOMPARE(infoWidget->actions().size(), 1);
+    infoWidget->actions().first()->trigger();
+    QApplication::processEvents();
+    auto* settingsAction = m_mainWindow->findChild<QAction*>("actionSettings");
+    QVERIFY(settingsAction->isChecked());
+    auto* browserSettingsWidget = m_mainWindow->findChild<BrowserSettingsWidget*>();
+    QVERIFY(browserSettingsWidget);
+    QTRY_VERIFY(browserSettingsWidget->isVisible());
+
+    // Returning to Database Settings shows text for the changed setting
+    config()->set(Config::Browser_SearchInAllDatabases, true);
+    settingsAction->setChecked(false);
+    QApplication::processEvents();
+    QTRY_VERIFY(browserWidget->isVisible());
+    QTRY_VERIFY(infoWidget->text().contains("searches every open, unlocked database"));
+
+    // The info line is hidden while browser integration is disabled
+    config()->set(Config::Browser_Enabled, false);
+    dbSettingsDialog->setCurrentPage(0);
+    dbSettingsDialog->setCurrentPage(dbSettingsDialog->pageIndex(browserWidget));
+    QTRY_VERIFY(!infoWidget->isVisible());
+
+    config()->set(Config::Browser_SearchInAllDatabases, false);
+    triggerAction("actionDatabaseSettings");
 }
 
 void TestGuiBrowser::triggerAction(const QString& name)

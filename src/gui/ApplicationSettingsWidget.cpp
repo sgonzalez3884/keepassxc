@@ -62,6 +62,11 @@ public:
         settingsPage->saveSettings(widget);
     }
 
+    QWidget* pageWidget() const
+    {
+        return widget;
+    }
+
 private:
     QSharedPointer<ISettingsPage> settingsPage;
     QWidget* widget;
@@ -169,6 +174,7 @@ ApplicationSettingsWidget::ApplicationSettingsWidget(QWidget* parent)
 
 #ifdef KPXC_FEATURE_BROWSER
     addSettingsPage(new BrowserSettingsPage());
+    m_browserSettingsWidget = m_extraPages.last().pageWidget();
 #endif
 
     const bool showDesktopPortalsPreference =
@@ -323,6 +329,14 @@ void ApplicationSettingsWidget::addSettingsPage(ISettingsPage* page)
     widget->setParent(this);
     m_extraPages.append(ExtraPage(page, widget));
     addPage(page->name(), page->icon(), widget);
+}
+
+void ApplicationSettingsWidget::showBrowserSettingsPage()
+{
+    const int index = pageIndex(m_browserSettingsWidget);
+    if (index >= 0) {
+        setCurrentPage(index);
+    }
 }
 
 void ApplicationSettingsWidget::loadSettings()

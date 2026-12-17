@@ -239,7 +239,7 @@
        <item>
         <widget class="QCheckBox" name="searchInAllDatabases">
          <property name="toolTip">
-          <string>All databases connected to the extension will return matching credentials.</string>
+          <string>All databases connected to the extension will return matching credentials. Each database must be connected separately.</string>
          </property>
          <property name="text">
           <string extracomment="Credentials mean login data requested via browser extension">Search in all opened databases for matching credentials</string>

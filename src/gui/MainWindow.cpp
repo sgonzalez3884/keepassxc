@@ -1182,6 +1182,13 @@ void MainWindow::switchToSettings(bool enabled)
     }
 }
 
+void MainWindow::showBrowserSettings()
+{
+    // Checking the action opens Application Settings through switchToSettings()
+    m_ui->actionSettings->setChecked(true);
+    m_ui->settingsWidget->showBrowserSettingsPage();
+}
+
 void MainWindow::togglePasswordGenerator(bool enabled)
 {
     if (enabled) {

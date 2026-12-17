@@ -19,12 +19,14 @@
 #include "DatabaseSettingsWidgetBrowser.h"
 #include "ui_DatabaseSettingsWidgetBrowser.h"
 
+#include <QAction>
 #include <QProgressDialog>
 
 #include "browser/BrowserService.h"
 #include "browser/BrowserSettings.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
+#include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
 
 DatabaseSettingsWidgetBrowser::DatabaseSettingsWidgetBrowser(QWidget* parent)
@@ -36,6 +38,19 @@ DatabaseSettingsWidgetBrowser::DatabaseSettingsWidgetBrowser(QWidget* parent)
     m_ui->setupUi(this);
     m_ui->removeCustomDataButton->setEnabled(false);
     m_ui->customDataTable->setModel(m_customDataModel);
+
+    m_ui->searchAllDatabasesInfoWidget->setCloseButtonVisible(false);
+    m_ui->searchAllDatabasesInfoWidget->setWordWrap(true);
+    m_ui->searchAllDatabasesInfoWidget->setAutoHideTimeout(MessageWidget::DisableAutoHide);
+    m_ui->searchAllDatabasesInfoWidget->setAnimate(false);
+    auto* openBrowserSettingsAction =
+        new QAction(tr("Open Browser Integration settings"), m_ui->searchAllDatabasesInfoWidget);
+    connect(openBrowserSettingsAction, &QAction::triggered, this, [] {
+        if (auto* mainWindow = getMainWindow()) {
+            mainWindow->showBrowserSettings();
+        }
+    });
+    m_ui->searchAllDatabasesInfoWidget->addAction(openBrowserSettingsAction);
 
     settingsWarning();
 
@@ -80,6 +95,8 @@ void DatabaseSettingsWidgetBrowser::uninitialize()
 void DatabaseSettingsWidgetBrowser::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
+    // Application settings may have changed while this page was hidden
+    settingsWarning();
 }
 
 bool DatabaseSettingsWidgetBrowser::saveSettings()
@@ -152,6 +169,29 @@ void DatabaseSettingsWidgetBrowser::settingsWarning()
         m_ui->removeStoredPermissions->setEnabled(true);
         m_ui->customDataTable->setEnabled(true);
         m_ui->warningWidget->hideMessage();
+    }
+
+    updateSearchAllDatabasesInfo();
+}
+
+void DatabaseSettingsWidgetBrowser::updateSearchAllDatabasesInfo()
+{
+    if (!browserSettings()->isEnabled()) {
+        m_ui->searchAllDatabasesInfoWidget->hideMessage();
+        return;
+    }
+
+    if (browserSettings()->searchInAllDatabases()) {
+        m_ui->searchAllDatabasesInfoWidget->showMessage(
+            tr("The browser extension searches every open, unlocked database that is connected to it. "
+               "Each database must be connected separately."),
+            MessageWidget::Information);
+    } else {
+        m_ui->searchAllDatabasesInfoWidget->showMessage(
+            tr("The browser extension only searches the active database tab. To also find logins in this database "
+               "while another tab is active, turn on \"Search in all opened databases for matching credentials\" "
+               "in Application Settings > Browser Integration."),
+            MessageWidget::Information);
     }
 }
 
