@@ -240,9 +240,9 @@ void DatabaseSettingsWidgetBrowser::refreshDatabaseID()
     if (MessageBox::Yes
         != MessageBox::question(this,
                                 tr("Refresh database ID"),
-                                tr("Do you really want refresh the database ID?\n"
-                                   "This is only necessary if your database is a copy of another and the "
-                                   "browser extension cannot connect."),
+                                tr("Do you really want to refresh the database ID?\n"
+                                   "This is only necessary if this database is a copy of another one, and the "
+                                   "browser extension connects to only one of them or doesn't find logins."),
                                 MessageBox::Yes | MessageBox::Cancel,
                                 MessageBox::Cancel)) {
         return;

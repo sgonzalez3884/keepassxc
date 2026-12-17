@@ -89,6 +89,9 @@ public:
     QSharedPointer<Database> getDatabase(const QUuid& rootGroupUuid = {});
     QSharedPointer<Database> selectedDatabase();
     QList<QSharedPointer<Database>> getOpenDatabases();
+    static QList<QSharedPointer<Database>>
+    databasesWithSameRootGroupUuid(const QSharedPointer<Database>& db,
+                                   const QList<QSharedPointer<Database>>& databases);
 
     QJsonObject showPasskeysRegisterPrompt(const QJsonObject& publicKeyOptions,
                                            const QString& origin,
@@ -150,6 +153,7 @@ public slots:
 private slots:
     void processClientMessage(QLocalSocket* socket, const QJsonObject& message);
     void handleDatabaseUnlockDialogFinished(bool accepted, DatabaseWidget* dbWidget);
+    void warnIfRootGroupUuidIsShared(DatabaseWidget* dbWidget);
 
 private:
     enum Access

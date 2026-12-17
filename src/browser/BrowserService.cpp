@@ -81,6 +81,7 @@ BrowserService::BrowserService()
 {
     connect(m_browserHost, &BrowserHost::clientMessageReceived, this, &BrowserService::processClientMessage);
     connect(getMainWindow(), &MainWindow::databaseUnlocked, this, &BrowserService::databaseUnlocked);
+    connect(getMainWindow(), &MainWindow::databaseUnlocked, this, &BrowserService::warnIfRootGroupUuidIsShared);
     connect(getMainWindow(), &MainWindow::databaseLocked, this, &BrowserService::databaseLocked);
     connect(getMainWindow(), &MainWindow::activeDatabaseChanged, this, &BrowserService::activeDatabaseChanged);
     connect(getMainWindow(),
@@ -1701,6 +1702,28 @@ QList<QSharedPointer<Database>> BrowserService::getOpenDatabases()
     return databaseList;
 }
 
+/**
+ * Return the databases in the list that have the same root group UUID as db, other than db itself.
+ * The browser extension identifies databases by a hash of this UUID, so it cannot tell these apart.
+ */
+QList<QSharedPointer<Database>>
+BrowserService::databasesWithSameRootGroupUuid(const QSharedPointer<Database>& db,
+                                               const QList<QSharedPointer<Database>>& databases)
+{
+    QList<QSharedPointer<Database>> result;
+    if (!db || !db->rootGroup()) {
+        return result;
+    }
+
+    const auto rootGroupUuid = db->rootGroup()->uuid();
+    for (const auto& other : databases) {
+        if (other && other != db && other->rootGroup() && other->rootGroup()->uuid() == rootGroupUuid) {
+            result << other;
+        }
+    }
+    return result;
+}
+
 QSharedPointer<Database> BrowserService::selectedDatabase()
 {
     QList<DatabaseWidget*> databaseWidgets;
@@ -1822,6 +1845,39 @@ void BrowserService::databaseUnlocked(DatabaseWidget* dbWidget)
         msg["action"] = QString("database-unlocked");
         m_browserHost->broadcastClientMessage(msg);
     }
+}
+
+void BrowserService::warnIfRootGroupUuidIsShared(DatabaseWidget* dbWidget)
+{
+    if (!dbWidget || dbWidget->isLocked() || !browserSettings()->isEnabled()) {
+        return;
+    }
+
+    QList<QSharedPointer<Database>> otherDatabases;
+    QHash<const Database*, QString> displayNames;
+    for (auto otherWidget : getMainWindow()->getOpenDatabases()) {
+        if (otherWidget != dbWidget && !otherWidget->isLocked()) {
+            otherDatabases << otherWidget->database();
+            displayNames.insert(otherWidget->database().data(), otherWidget->displayName());
+        }
+    }
+
+    const auto duplicates = databasesWithSameRootGroupUuid(dbWidget->database(), otherDatabases);
+    if (duplicates.isEmpty()) {
+        return;
+    }
+
+    QStringList names;
+    for (const auto& duplicate : duplicates) {
+        names << QString("\"%1\"").arg(displayNames.value(duplicate.data()));
+    }
+
+    dbWidget->showMessage(tr("This database has the same ID as %1. The browser extension can only use one of them.\n"
+                             "Refresh the database ID in Database Settings > Browser Integration.")
+                              .arg(names.join(", ")),
+                          MessageWidget::Warning,
+                          true,
+                          MessageWidget::DisableAutoHide);
 }
 
 void BrowserService::activeDatabaseChanged(DatabaseWidget* dbWidget)

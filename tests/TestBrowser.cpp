@@ -1201,6 +1201,31 @@ void TestBrowser::testHideEntry()
     QCOMPARE(result.length(), 1);
 }
 
+void TestBrowser::testDatabasesWithSameRootGroupUuid()
+{
+    auto db = QSharedPointer<Database>::create();
+    auto copy = QSharedPointer<Database>::create();
+    auto secondCopy = QSharedPointer<Database>::create();
+    auto unrelated = QSharedPointer<Database>::create();
+    copy->rootGroup()->setUuid(db->rootGroup()->uuid());
+    secondCopy->rootGroup()->setUuid(db->rootGroup()->uuid());
+
+    // The database itself is never reported, and unrelated databases are ignored
+    QVERIFY(BrowserService::databasesWithSameRootGroupUuid(db, {db, unrelated}).isEmpty());
+    QVERIFY(BrowserService::databasesWithSameRootGroupUuid(db, {}).isEmpty());
+    QVERIFY(BrowserService::databasesWithSameRootGroupUuid({}, {db, copy}).isEmpty());
+
+    auto result = BrowserService::databasesWithSameRootGroupUuid(db, {db, copy, unrelated, secondCopy});
+    QCOMPARE(result.size(), 2);
+    QVERIFY(result.contains(copy));
+    QVERIFY(result.contains(secondCopy));
+
+    // After the ID is refreshed, the copy no longer collides
+    copy->rootGroup()->setUuid(QUuid::createUuid());
+    result = BrowserService::databasesWithSameRootGroupUuid(db, {copy, unrelated, secondCopy});
+    QCOMPARE(result, QList<QSharedPointer<Database>>{secondCopy});
+}
+
 void TestBrowser::testBrowserHostMessaging()
 {
     BrowserHost browserHost;

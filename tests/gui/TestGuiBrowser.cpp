@@ -35,6 +35,7 @@
 #include "gui/DatabaseTabWidget.h"
 #include "gui/FileDialog.h"
 #include "gui/MessageBox.h"
+#include "gui/MessageWidget.h"
 #include "gui/PasswordWidget.h"
 #include "gui/entry/EditEntryWidget.h"
 #include "gui/entry/EntryView.h"
@@ -301,6 +302,52 @@ void TestGuiBrowser::testAccessConfirmDialogRejection()
     // Check that the access confirm dialog no longer exists
     auto browserAccessControlDialog = m_dbWidget->findChild<BrowserAccessControlDialog*>();
     QCOMPARE(browserAccessControlDialog, nullptr);
+}
+
+void TestGuiBrowser::testDuplicateRootGroupUuidWarning()
+{
+    config()->set(Config::Browser_Enabled, true);
+
+    // Open a second copy of the same database file, which keeps the same root group UUID
+    TemporaryFile copyFile;
+    copyFile.copyFromFile(QString(KEEPASSX_TEST_DATA_DIR).append("/NewDatabaseBrowser.kdbx"));
+    fileDialog()->setNextFileName(copyFile.fileName());
+    triggerAction("actionDatabaseOpen");
+
+    auto* copyWidget = m_tabWidget->currentDatabaseWidget();
+    QVERIFY(copyWidget != m_dbWidget);
+    auto* editPassword = copyWidget->findChild<QWidget*>("databaseOpenWidget")
+                             ->findChild<PasswordWidget*>("editPassword")
+                             ->findChild<QLineEdit*>("passwordEdit");
+    QVERIFY(editPassword);
+    editPassword->setFocus();
+    QTest::keyClicks(editPassword, "a");
+    QTest::keyClick(editPassword, Qt::Key_Enter);
+    QTRY_VERIFY(!copyWidget->isLocked());
+    QCOMPARE(copyWidget->database()->rootGroup()->uuid(), m_db->rootGroup()->uuid());
+
+    auto findWarning = [](DatabaseWidget* dbWidget) -> MessageWidget* {
+        for (auto* messageWidget : dbWidget->findChildren<MessageWidget*>()) {
+            if (messageWidget->isVisible() && messageWidget->text().contains("has the same ID as")) {
+                return messageWidget;
+            }
+        }
+        return nullptr;
+    };
+
+    // The newly unlocked tab warns and names the other database
+    QTRY_VERIFY(findWarning(copyWidget));
+    auto* warning = findWarning(copyWidget);
+    QCOMPARE(warning->messageType(), MessageWidget::Warning);
+    QVERIFY(warning->text().contains(m_dbWidget->displayName()));
+
+    // Close the copy without saving
+    copyWidget->database()->markAsClean();
+    MessageBox::setNextAnswer(MessageBox::No);
+    triggerAction("actionDatabaseClose");
+    QApplication::processEvents();
+    MessageBox::setNextAnswer(MessageBox::NoButton);
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), m_dbWidget.data());
 }
 
 void TestGuiBrowser::triggerAction(const QString& name)

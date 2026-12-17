@@ -1143,6 +1143,11 @@ Do you want to delete the entry?
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>This database has the same ID as %1. The browser extension can only use one of them.
+Refresh the database ID in Database Settings &gt; Browser Integration.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 (Passkey)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2017,8 +2022,8 @@ Permissions to access entries will be revoked.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Do you really want refresh the database ID?
-This is only necessary if your database is a copy of another and the browser extension cannot connect.</source>
+        <source>Do you really want to refresh the database ID?
+This is only necessary if this database is a copy of another one, and the browser extension connects to only one of them or doesn&apos;t find logins.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
