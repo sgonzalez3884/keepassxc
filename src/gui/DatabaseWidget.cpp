@@ -28,6 +28,7 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QSplitter>
+#include <QTabWidget>
 #include <QTextDocumentFragment>
 #include <QTextEdit>
 
@@ -234,6 +235,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     connect(m_autosaveTimer, SIGNAL(timeout()), this, SLOT(onAutosaveDelayTimeout()));
 
     m_searchLimitGroup = config()->get(Config::SearchLimitGroup).toBool();
+    m_searchAllDatabases = config()->get(Config::SearchAllDatabases).toBool();
 
     // We need to reregister the database to allow exports
     // from a newly created database
@@ -587,6 +589,11 @@ void DatabaseWidget::deleteSelectedEntries()
 {
     // Prevent deletion when a modal dialog (e.g., file save dialog) is active
     if (QApplication::activeModalWidget()) {
+        return;
+    }
+
+    // Never write to another database from this tab's search results
+    if (hasForeignSelectedEntries()) {
         return;
     }
 
@@ -1288,6 +1295,15 @@ void DatabaseWidget::switchToEntryEdit(Entry* entry, bool create)
     // If creating an entry, it will be in `currentGroup()` so it's
     // okay to use but when editing, the entry may not be in
     // `currentGroup()` so we get the entry's group.
+    // Entries from another database's search results are edited in that database's tab
+    if (!create && isForeignEntry(entry)) {
+        if (auto dbWidget = databaseWidgetForEntry(entry)) {
+            dbWidget->showInDatabaseTab();
+            dbWidget->switchToEntryEdit(entry, false);
+        }
+        return;
+    }
+
     Group* group;
     if (create) {
         group = currentGroup();
@@ -1562,11 +1578,22 @@ void DatabaseWidget::entryActivationSignalReceived(Entry* entry, EntryModel::Mod
     case EntryModel::Totp:
         if (entry->hasValidTotp()) {
             setClipboardTextAndMinimize(entry->totp());
-        } else {
+        } else if (!isForeignEntry(entry)) {
             setupTotp();
         }
         break;
     case EntryModel::ParentGroup:
+    case EntryModel::Database:
+        if (isForeignEntry(entry)) {
+            // Go to the group in the database that owns the entry
+            if (auto dbWidget = databaseWidgetForEntry(entry)) {
+                dbWidget->showInDatabaseTab();
+                dbWidget->endSearch();
+                dbWidget->m_groupView->setCurrentGroup(entry->group());
+                dbWidget->m_entryView->setCurrentEntry(entry);
+            }
+            break;
+        }
         // Call this first to clear out of search mode, otherwise
         // the desired entry is not properly selected
         endSearch();
@@ -1746,12 +1773,41 @@ void DatabaseWidget::search(const QString& searchtext)
         return;
     }
 
-    auto searchGroup = m_db->rootGroup();
-    if (m_searchLimitGroup && m_nextSearchLabelText.isEmpty()) {
-        searchGroup = currentGroup();
-    }
+    // Keep the previous results' databases alive until the new results replace them in the view
+    const auto previousSearchedDatabases = m_searchedDatabases;
+    clearSearchedDatabases();
 
-    auto results = m_entrySearcher->search(searchtext, searchGroup);
+    QList<Entry*> results;
+    int searchedDatabaseCount = 1;
+    // Saved searches and tags only apply to this database
+    if (m_searchAllDatabases && m_nextSearchLabelText.isEmpty()) {
+        results = m_entrySearcher->search(searchtext, m_db->rootGroup());
+        if (auto mainWindow = getMainWindow()) {
+            for (auto dbWidget : mainWindow->getOpenDatabases()) {
+                if (dbWidget == this || dbWidget->isLocked()) {
+                    continue;
+                }
+                auto db = dbWidget->database();
+                results.append(m_entrySearcher->search(searchtext, db->rootGroup()));
+                m_searchedDatabases << db;
+                ++searchedDatabaseCount;
+                // Refresh the results when this database is locked or reloaded. This must happen
+                // immediately: the replaced database releases its entries right after the signal.
+                m_searchedDatabaseConnections
+                    << connect(dbWidget, &DatabaseWidget::databaseReplaced, this, &DatabaseWidget::refreshSearch);
+                // When the tab is closed, refresh once the widget is fully gone. The reference held in
+                // m_searchedDatabases keeps the entries valid until then.
+                m_searchedDatabaseConnections << connect(
+                    dbWidget, &QObject::destroyed, this, &DatabaseWidget::refreshSearch, Qt::QueuedConnection);
+            }
+        }
+    } else {
+        auto searchGroup = m_db->rootGroup();
+        if (m_searchLimitGroup && m_nextSearchLabelText.isEmpty()) {
+            searchGroup = currentGroup();
+        }
+        results = m_entrySearcher->search(searchtext, searchGroup);
+    }
 
     // Display a label detailing our search results
     if (!m_nextSearchLabelText.isEmpty()) {
@@ -1762,6 +1818,9 @@ void DatabaseWidget::search(const QString& searchtext)
         }
         m_searchingLabel->setText(m_nextSearchLabelText);
         m_nextSearchLabelText.clear();
+    } else if (!results.isEmpty() && searchedDatabaseCount > 1) {
+        m_searchingLabel->setText(
+            tr("Search Results (%1) in %2 databases").arg(results.size()).arg(searchedDatabaseCount));
     } else if (!results.isEmpty()) {
         m_searchingLabel->setText(tr("Search Results (%1)").arg(results.size()));
     } else {
@@ -1770,7 +1829,14 @@ void DatabaseWidget::search(const QString& searchtext)
 
     emit searchModeAboutToActivate();
 
-    m_entryView->displaySearch(results);
+    // Show which database each entry is in when the results come from more than one
+    QSet<const Database*> resultDatabases;
+    for (const auto entry : asConst(results)) {
+        resultDatabases.insert(entry->database());
+    }
+    m_entryView->displaySearch(results, resultDatabases.size() > 1);
+    // Dragging an entry into a group moves it, so never drag entries out of another database
+    m_entryView->setDragEnabled(m_searchedDatabases.isEmpty());
     m_lastSearchText = searchtext;
 
     m_searchingLabel->setVisible(true);
@@ -1823,6 +1889,65 @@ void DatabaseWidget::setSearchLimitGroup(bool state)
 {
     m_searchLimitGroup = state;
     refreshSearch();
+}
+
+void DatabaseWidget::setSearchAllDatabases(bool state)
+{
+    m_searchAllDatabases = state;
+    refreshSearch();
+}
+
+void DatabaseWidget::clearSearchedDatabases()
+{
+    for (const auto& connection : asConst(m_searchedDatabaseConnections)) {
+        disconnect(connection);
+    }
+    m_searchedDatabaseConnections.clear();
+    m_searchedDatabases.clear();
+    m_entryView->setDragEnabled(true);
+}
+
+bool DatabaseWidget::isForeignEntry(const Entry* entry) const
+{
+    return entry && entry->database() && entry->database() != m_db.data();
+}
+
+DatabaseWidget* DatabaseWidget::databaseWidgetForEntry(const Entry* entry) const
+{
+    auto mainWindow = getMainWindow();
+    if (!entry || !mainWindow) {
+        return nullptr;
+    }
+    for (auto dbWidget : mainWindow->getOpenDatabases()) {
+        if (!dbWidget->isLocked() && dbWidget->database().data() == entry->database()) {
+            return dbWidget;
+        }
+    }
+    return nullptr;
+}
+
+void DatabaseWidget::showInDatabaseTab()
+{
+    for (auto widget = parentWidget(); widget; widget = widget->parentWidget()) {
+        if (auto tabWidget = qobject_cast<QTabWidget*>(widget)) {
+            tabWidget->setCurrentWidget(this);
+            return;
+        }
+    }
+}
+
+bool DatabaseWidget::hasForeignSelectedEntries() const
+{
+    if (!m_entryView) {
+        return false;
+    }
+    const auto entries = m_entryView->selectedEntries();
+    for (const auto entry : entries) {
+        if (isForeignEntry(entry)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void DatabaseWidget::onGroupChanged()
@@ -1917,6 +2042,8 @@ void DatabaseWidget::endSearch()
         // Reset selection on tag view
         m_tagView->selectionModel()->clearSelection();
     }
+
+    clearSearchedDatabases();
 
     m_searchingLabel->setVisible(false);
     m_searchingLabel->setText(tr("Searching…"));

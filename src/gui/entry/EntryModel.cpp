@@ -18,12 +18,14 @@
 
 #include "EntryModel.h"
 
+#include <QFileInfo>
 #include <QFont>
 #include <QIODevice>
 #include <QMimeData>
 #include <QPalette>
 
 #include "core/Clock.h"
+#include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
@@ -117,7 +119,7 @@ int EntryModel::columnCount(const QModelIndex& parent) const
         return 0;
     }
 
-    return 17;
+    return 18;
 }
 
 QVariant EntryModel::data(const QModelIndex& index, int role) const
@@ -140,6 +142,15 @@ QVariant EntryModel::data(const QModelIndex& index, int role) const
         case ParentGroupPath:
             if (entry->group()) {
                 return entry->group()->fullPath();
+            }
+            break;
+        case Database:
+            if (auto db = entry->database()) {
+                auto name = db->metadata()->name();
+                if (name.isEmpty()) {
+                    name = QFileInfo(db->filePath()).fileName();
+                }
+                return name;
             }
             break;
         case Title:
@@ -376,6 +387,8 @@ QVariant EntryModel::headerData(int section, Qt::Orientation orientation, int ro
             return tr("Group");
         case ParentGroupPath:
             return tr("Group Path");
+        case Database:
+            return tr("Database");
         case Title:
             return tr("Title");
         case Username:
@@ -413,6 +426,8 @@ QVariant EntryModel::headerData(int section, Qt::Orientation orientation, int ro
             return tr("Group name");
         case ParentGroupPath:
             return tr("Group Path");
+        case Database:
+            return tr("Database name");
         case Title:
             return tr("Entry title");
         case Username:

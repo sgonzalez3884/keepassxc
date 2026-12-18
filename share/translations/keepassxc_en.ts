@@ -2784,6 +2784,10 @@ This is definitely a bug, please report it to the developers.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search Results (%1) in %2 databases</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Search Results (%1)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4335,6 +4339,10 @@ Would you like to overwrite the existing attachment?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Database</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Title</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4376,6 +4384,10 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Group name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Database name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10254,6 +10266,10 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Limit search to selected group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search all open databases</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

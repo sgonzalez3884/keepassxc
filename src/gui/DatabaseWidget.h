@@ -100,6 +100,7 @@ public:
     bool isGroupSelected() const;
     bool isRecycleBinSelected() const;
     bool hasRecycledSelectedEntries() const;
+    bool hasForeignSelectedEntries() const;
     int numberOfSelectedEntries() const;
     int currentEntryIndex() const;
 
@@ -253,6 +254,7 @@ public slots:
     void deleteSearch(const QString& name);
     void setSearchCaseSensitive(bool state);
     void setSearchLimitGroup(bool state);
+    void setSearchAllDatabases(bool state);
     void endSearch();
 
     void showMessage(const QString& text,
@@ -299,6 +301,10 @@ private slots:
 private:
     int addChildWidget(QWidget* w);
     void processAutoOpen();
+    bool isForeignEntry(const Entry* entry) const;
+    DatabaseWidget* databaseWidgetForEntry(const Entry* entry) const;
+    void showInDatabaseTab();
+    void clearSearchedDatabases();
     void openDatabaseFromEntry(const Entry* entry, bool inBackground = true);
     void performIconDownloads(const QList<Entry*>& entries, bool force = false, bool downloadInBackground = false);
     bool performSave(QString& errorMessage, const QString& fileName = {});
@@ -340,6 +346,11 @@ private:
     QString m_lastSearchText;
     QString m_nextSearchLabelText;
     bool m_searchLimitGroup;
+    bool m_searchAllDatabases;
+    // Other databases shown in search results. Holding a reference keeps their entries valid
+    // until the search is refreshed after one of them is locked, closed or reloaded.
+    QList<QSharedPointer<Database>> m_searchedDatabases;
+    QList<QMetaObject::Connection> m_searchedDatabaseConnections;
 
     // Autoreload
     bool m_blockAutoSave;

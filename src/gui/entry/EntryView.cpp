@@ -215,14 +215,19 @@ void EntryView::displayGroup(Group* group)
 {
     m_model->setGroup(group);
     header()->hideSection(EntryModel::ParentGroup);
+    m_showDatabaseColumn = false;
+    header()->hideSection(EntryModel::Database);
     setFirstEntryActive();
     m_inSearchMode = false;
 }
 
-void EntryView::displaySearch(const QList<Entry*>& entries)
+void EntryView::displaySearch(const QList<Entry*>& entries, bool showDatabaseColumn)
 {
     m_model->setEntries(entries);
     header()->showSection(EntryModel::ParentGroup);
+    // The database column is managed automatically: it is only shown for results from several databases
+    m_showDatabaseColumn = showDatabaseColumn;
+    header()->setSectionHidden(EntryModel::Database, !m_showDatabaseColumn);
 
     setFirstEntryActive();
 
@@ -361,6 +366,11 @@ void EntryView::showHeaderMenu(const QPoint& position)
         action->setChecked(!isColumnHidden(columnIndex));
     }
     actions[EntryModel::ParentGroup]->setVisible(inSearchMode());
+    for (auto* action : actions) {
+        if (action->data().toInt() == EntryModel::Database) {
+            action->setVisible(false);
+        }
+    }
 
     m_headerMenu->popup(mapToGlobal(position));
 }
@@ -497,6 +507,7 @@ void EntryView::resetViewToDefaults()
     // Reorder some columns
     header()->moveSection(header()->visualIndex(EntryModel::Paperclip), 1);
     header()->moveSection(header()->visualIndex(EntryModel::Totp), 2);
+    header()->moveSection(header()->visualIndex(EntryModel::Database), 0);
 
     // Sort by title or group (depending on the mode)
     m_sortModel->sort(EntryModel::Title, Qt::AscendingOrder);
@@ -520,6 +531,8 @@ void EntryView::onHeaderChanged()
     m_model->setBackgroundColorVisible(isColumnHidden(EntryModel::Color));
     // Force hide accessed column
     header()->hideSection(EntryModel::Accessed);
+    // Restored view states must not override the automatic database column
+    header()->setSectionHidden(EntryModel::Database, !m_showDatabaseColumn);
 }
 
 void EntryView::showEvent(QShowEvent* event)

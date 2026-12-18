@@ -54,6 +54,7 @@ private slots:
     void testDicewareEntryEntropy();
     void testTotp();
     void testSearch();
+    void testSearchAllDatabases();
     void testDeleteEntry();
     void testCloneEntry();
     void testEntryPlaceholders();

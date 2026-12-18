@@ -22,6 +22,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QDialog>
+#include <QHeaderView>
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
@@ -1395,6 +1396,151 @@ void TestGui::testSearch()
     // Cancel search, should return to normal view
     QTest::keyClick(m_mainWindow.data(), Qt::Key_Escape);
     QTRY_COMPARE(m_dbWidget->currentMode(), DatabaseWidget::Mode::ViewMode);
+}
+
+void TestGui::testSearchAllDatabases()
+{
+    auto* toolBar = m_mainWindow->findChild<QToolBar*>("toolBar");
+    auto* searchWidget = toolBar->findChild<SearchWidget*>("SearchWidget");
+    auto* searchTextEdit = searchWidget->findChild<QLineEdit*>("searchEdit");
+    auto* allDatabasesAction = searchWidget->findChild<QAction*>("actionSearchAllDatabases");
+    auto* limitGroupAction = searchWidget->findChild<QAction*>("actionSearchLimitGroup");
+    QVERIFY(allDatabasesAction);
+    QVERIFY(limitGroupAction);
+    QVERIFY(!allDatabasesAction->isChecked());
+    QVERIFY(limitGroupAction->isEnabled());
+
+    // Open a second database and give it a distinct name and entry
+    TemporaryFile secondDbFile;
+    QVERIFY(secondDbFile.copyFromFile(QDir(KEEPASSX_TEST_DATA_DIR).absoluteFilePath("NewDatabase.kdbx")));
+    fileDialog()->setNextFileName(secondDbFile.fileName());
+    triggerAction("actionDatabaseOpen");
+    QPointer<DatabaseWidget> secondDbWidget = m_tabWidget->currentDatabaseWidget();
+    QVERIFY(secondDbWidget != m_dbWidget);
+    auto* editPassword = secondDbWidget->findChild<QWidget*>("databaseOpenWidget")
+                             ->findChild<PasswordWidget*>("editPassword")
+                             ->findChild<QLineEdit*>("passwordEdit");
+    editPassword->setFocus();
+    QTest::keyClicks(editPassword, "a");
+    QTest::keyClick(editPassword, Qt::Key_Enter);
+    QTRY_VERIFY(!secondDbWidget->isLocked());
+    auto secondDb = secondDbWidget->database();
+    secondDb->metadata()->setName("Second Database");
+    auto* foreignEntry = new Entry();
+    foreignEntry->setUuid(QUuid::createUuid());
+    foreignEntry->setTitle("OnlyInSecondDatabase");
+    foreignEntry->setGroup(secondDb->rootGroup());
+
+    // Search from the first database
+    m_tabWidget->setCurrentWidget(m_dbWidget);
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), m_dbWidget.data());
+    auto* entryView = m_dbWidget->findChild<EntryView*>("entryView");
+    auto* searchLabel = m_dbWidget->findChild<QLabel*>("SearchBanner");
+
+    searchTextEdit->clear();
+    QTest::keyClicks(searchTextEdit, "Sample");
+    QTRY_VERIFY(m_dbWidget->isSearchActive());
+    QTRY_VERIFY(entryView->model()->rowCount() > 0);
+    const int singleDatabaseCount = entryView->model()->rowCount();
+    QVERIFY(entryView->header()->isSectionHidden(EntryModel::Database));
+
+    // Turning on the option searches both databases and shows the Database column
+    allDatabasesAction->trigger();
+    QVERIFY(allDatabasesAction->isChecked());
+    QVERIFY(config()->get(Config::SearchAllDatabases).toBool());
+    QVERIFY(!limitGroupAction->isEnabled());
+    QTRY_COMPARE(entryView->model()->rowCount(), singleDatabaseCount * 2);
+    QVERIFY(searchLabel->text().contains("in 2 databases"));
+    QVERIFY(!entryView->header()->isSectionHidden(EntryModel::Database));
+    QStringList databaseNames;
+    for (int row = 0; row < entryView->model()->rowCount(); ++row) {
+        databaseNames << entryView->model()->index(row, EntryModel::Database).data().toString();
+    }
+    QVERIFY(databaseNames.contains("Second Database"));
+    // Databases without a name are shown by file name
+    QVERIFY(m_db->metadata()->name().isEmpty());
+    QVERIFY(databaseNames.contains(m_dbFileName));
+
+    // Results from a single database don't show the Database column
+    searchTextEdit->clear();
+    QTest::keyClicks(searchTextEdit, "OnlyInSecondDatabase");
+    QTRY_COMPARE(entryView->model()->rowCount(), 1);
+    QTRY_VERIFY(entryView->header()->isSectionHidden(EntryModel::Database));
+    QCOMPARE(entryView->entryFromIndex(entryView->model()->index(0, 1)), foreignEntry);
+
+    // Actions that would write to the other database are disabled
+    entryView->setFocus();
+    clickIndex(entryView->model()->index(0, 1), entryView, Qt::LeftButton);
+    QTRY_COMPARE(m_dbWidget->currentSelectedEntry(), foreignEntry);
+    QVERIFY(m_dbWidget->hasForeignSelectedEntries());
+    QTRY_VERIFY(!m_mainWindow->findChild<QAction*>("actionEntryDelete")->isEnabled());
+    QVERIFY(!m_mainWindow->findChild<QAction*>("actionEntryClone")->isEnabled());
+    QVERIFY(!m_mainWindow->findChild<QAction*>("actionEntryExpire")->isEnabled());
+    QVERIFY(m_mainWindow->findChild<QAction*>("actionEntryCopyTitle")->isEnabled());
+    m_dbWidget->deleteSelectedEntries();
+    QCOMPARE(foreignEntry->group(), secondDb->rootGroup());
+    QVERIFY(!entryView->dragEnabled());
+
+    // Editing switches to the database that owns the entry
+    auto* editAction = m_mainWindow->findChild<QAction*>("actionEntryEdit");
+    QVERIFY(editAction->isEnabled());
+    editAction->trigger();
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), secondDbWidget.data());
+    QTRY_COMPARE(secondDbWidget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
+    auto* editEntryWidget = secondDbWidget->findChild<EditEntryWidget*>("editEntryWidget");
+    QCOMPARE(editEntryWidget->findChild<QLineEdit*>("titleEdit")->text(), QString("OnlyInSecondDatabase"));
+    QTest::mouseClick(editEntryWidget->findChild<QDialogButtonBox*>("buttonBox")->button(QDialogButtonBox::Cancel),
+                      Qt::LeftButton);
+    QTRY_COMPARE(secondDbWidget->currentMode(), DatabaseWidget::Mode::ViewMode);
+
+    // Double-clicking the group of the entry goes to that group in the database that owns it
+    m_tabWidget->setCurrentWidget(m_dbWidget);
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), m_dbWidget.data());
+    QTRY_COMPARE(entryView->model()->rowCount(), 1);
+    auto groupIndex = entryView->model()->index(0, EntryModel::ParentGroup);
+    emit entryView->doubleClicked(groupIndex);
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), secondDbWidget.data());
+    QVERIFY(!secondDbWidget->isSearchActive());
+    QCOMPARE(secondDbWidget->currentGroup(), secondDb->rootGroup());
+    QCOMPARE(secondDbWidget->currentSelectedEntry(), foreignEntry);
+
+    // Locking the other database while its entries are shown refreshes the results
+    m_tabWidget->setCurrentWidget(m_dbWidget);
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), m_dbWidget.data());
+    searchTextEdit->clear();
+    QTest::keyClicks(searchTextEdit, "Sample");
+    QTRY_COMPARE(entryView->model()->rowCount(), singleDatabaseCount * 2);
+    secondDb->markAsClean();
+    secondDb.reset();
+    QVERIFY(secondDbWidget->lock());
+    QTRY_COMPARE(entryView->model()->rowCount(), singleDatabaseCount);
+    QTRY_VERIFY(entryView->header()->isSectionHidden(EntryModel::Database));
+    QVERIFY(!searchLabel->text().contains("databases"));
+    QVERIFY(entryView->dragEnabled());
+
+    // Closing the other database's tab while it is unlocked is also safe
+    m_tabWidget->setCurrentWidget(secondDbWidget);
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), secondDbWidget.data());
+    editPassword = secondDbWidget->findChild<QWidget*>("databaseOpenWidget")
+                       ->findChild<PasswordWidget*>("editPassword")
+                       ->findChild<QLineEdit*>("passwordEdit");
+    editPassword->setFocus();
+    QTest::keyClicks(editPassword, "a");
+    QTest::keyClick(editPassword, Qt::Key_Enter);
+    QTRY_VERIFY(!secondDbWidget->isLocked());
+    m_tabWidget->setCurrentWidget(m_dbWidget);
+    QTRY_COMPARE(m_tabWidget->currentDatabaseWidget(), m_dbWidget.data());
+    QTRY_COMPARE(entryView->model()->rowCount(), singleDatabaseCount * 2);
+    QVERIFY(m_tabWidget->closeDatabaseTab(secondDbWidget));
+    QTRY_VERIFY(secondDbWidget.isNull());
+    QTRY_COMPARE(entryView->model()->rowCount(), singleDatabaseCount);
+
+    // Restore the default for the other tests
+    allDatabasesAction->trigger();
+    QVERIFY(!allDatabasesAction->isChecked());
+    QVERIFY(limitGroupAction->isEnabled());
+    searchTextEdit->clear();
+    QTRY_VERIFY(!m_dbWidget->isSearchActive());
 }
 
 void TestGui::testDeleteEntry()

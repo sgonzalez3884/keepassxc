@@ -48,6 +48,7 @@ public:
         UseAtomicSaves,
         UseDirectWriteSaves,
         SearchLimitGroup,
+        SearchAllDatabases,
         MinimizeOnOpenUrl,
         OpenURLOnDoubleClick,
         URLDoubleClickAction,

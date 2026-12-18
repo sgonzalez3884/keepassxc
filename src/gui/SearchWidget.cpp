@@ -71,6 +71,13 @@ SearchWidget::SearchWidget(QWidget* parent)
     m_actionLimitGroup->setCheckable(true);
     m_actionLimitGroup->setChecked(config()->get(Config::SearchLimitGroup).toBool());
 
+    m_actionAllDatabases = m_searchMenu->addAction(tr("Search all open databases"), this, SLOT(updateAllDatabases()));
+    m_actionAllDatabases->setObjectName("actionSearchAllDatabases");
+    m_actionAllDatabases->setCheckable(true);
+    m_actionAllDatabases->setChecked(config()->get(Config::SearchAllDatabases).toBool());
+    // Searching all databases ignores the group limit
+    m_actionLimitGroup->setEnabled(!m_actionAllDatabases->isChecked());
+
     m_actionWaitForEnter = m_searchMenu->addAction(
         tr("Press Enter to search"), this, [](bool state) { config()->set(Config::GUI_SearchWaitForEnter, state); });
     m_actionWaitForEnter->setObjectName("actionSearchWaitForEnter");
@@ -155,6 +162,7 @@ void SearchWidget::connectSignals(SignalMultiplexer& mx)
     mx.connect(this, SIGNAL(saveSearch(QString)), SLOT(saveSearch(QString)));
     mx.connect(this, SIGNAL(caseSensitiveChanged(bool)), SLOT(setSearchCaseSensitive(bool)));
     mx.connect(this, SIGNAL(limitGroupChanged(bool)), SLOT(setSearchLimitGroup(bool)));
+    mx.connect(this, SIGNAL(allDatabasesChanged(bool)), SLOT(setSearchAllDatabases(bool)));
     mx.connect(this, SIGNAL(downPressed()), SLOT(focusOnEntries()));
     mx.connect(SIGNAL(requestSearch(QString)), this, SLOT(performRequestedSearch(QString)));
     mx.connect(SIGNAL(clearSearch()), this, SLOT(clearSearch()));
@@ -172,6 +180,7 @@ void SearchWidget::databaseChanged(DatabaseWidget* dbWidget)
         // Enforce search policy
         emit caseSensitiveChanged(m_actionCaseSensitive->isChecked());
         emit limitGroupChanged(m_actionLimitGroup->isChecked());
+        emit allDatabasesChanged(m_actionAllDatabases->isChecked());
     } else {
         clearSearch();
     }
@@ -209,6 +218,13 @@ void SearchWidget::updateLimitGroup()
 {
     config()->set(Config::SearchLimitGroup, m_actionLimitGroup->isChecked());
     emit limitGroupChanged(m_actionLimitGroup->isChecked());
+}
+
+void SearchWidget::updateAllDatabases()
+{
+    config()->set(Config::SearchAllDatabases, m_actionAllDatabases->isChecked());
+    m_actionLimitGroup->setEnabled(!m_actionAllDatabases->isChecked());
+    emit allDatabasesChanged(m_actionAllDatabases->isChecked());
 }
 
 void SearchWidget::setCaseSensitive(bool state)

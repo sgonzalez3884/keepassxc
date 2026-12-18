@@ -50,7 +50,7 @@ public:
     bool setViewState(const QByteArray& state);
 
     void displayGroup(Group* group);
-    void displaySearch(const QList<Entry*>& entries);
+    void displaySearch(const QList<Entry*>& entries, bool showDatabaseColumn = false);
 
 signals:
     void entryActivated(Entry* entry, EntryModel::ModelColumn column);
@@ -84,6 +84,7 @@ private:
     int m_lastIndex;
     Qt::SortOrder m_lastOrder;
     bool m_inSearchMode = false;
+    bool m_showDatabaseColumn = false;
     bool m_columnsNeedRelayout = true;
 
     QMenu* m_headerMenu;

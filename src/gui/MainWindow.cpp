@@ -877,6 +877,8 @@ void MainWindow::updateMenuActionState()
     bool singleEntrySelected = (inDatabase && dbWidget->numberOfSelectedEntries() == 1);
     bool singleEntryOrEditing = (singleEntrySelected || editingEntry);
     bool multiEntrySelected = (inDatabase && dbWidget->numberOfSelectedEntries() > 0);
+    // Entries from another database's search results are read-only here
+    bool foreignEntrySelected = (multiEntrySelected && dbWidget->hasForeignSelectedEntries());
 
     // Group State
     bool groupSelected = (inDatabase && dbWidget->isGroupSelected());
@@ -890,10 +892,10 @@ void MainWindow::updateMenuActionState()
         (groupSelected && dbWidget->currentEntryIndex() == dbWidget->currentGroup()->entries().size() - 1);
 
     m_ui->actionEntryNew->setEnabled(inDatabase && !inRecycleBin);
-    m_ui->actionEntryClone->setEnabled(singleEntrySelected && !inRecycleBin);
+    m_ui->actionEntryClone->setEnabled(singleEntrySelected && !inRecycleBin && !foreignEntrySelected);
     m_ui->actionEntryEdit->setEnabled(singleEntrySelected);
-    m_ui->actionEntryExpire->setEnabled(multiEntrySelected);
-    m_ui->actionEntryDelete->setEnabled(multiEntrySelected);
+    m_ui->actionEntryExpire->setEnabled(multiEntrySelected && !foreignEntrySelected);
+    m_ui->actionEntryDelete->setEnabled(multiEntrySelected && !foreignEntrySelected);
     if (dbWidget) {
         if (dbWidget->database()->metadata()->recycleBinEnabled() && !inRecycleBin) {
             m_ui->actionEntryDelete->setToolTip(
@@ -907,15 +909,17 @@ void MainWindow::updateMenuActionState()
     }
     bool hasRecycledEntries = (inDatabase && dbWidget && dbWidget->hasRecycledSelectedEntries());
     m_ui->actionEntryRestore->setVisible(multiEntrySelected && hasRecycledEntries);
-    m_ui->actionEntryRestore->setEnabled(multiEntrySelected && hasRecycledEntries);
+    m_ui->actionEntryRestore->setEnabled(multiEntrySelected && hasRecycledEntries && !foreignEntrySelected);
     if (dbWidget) {
         m_ui->actionEntryRestore->setText(tr("Restore Entry(s)", "", dbWidget->numberOfSelectedEntries()));
         m_ui->actionEntryRestore->setToolTip(tr("Restore Entry(s)", "", dbWidget->numberOfSelectedEntries()));
     }
     m_ui->actionEntryMoveUp->setVisible(inDatabase && !entryViewSorted);
     m_ui->actionEntryMoveDown->setVisible(inDatabase && !entryViewSorted);
-    m_ui->actionEntryMoveUp->setEnabled(singleEntrySelected && !entryViewSorted && !entryViewAtTop);
-    m_ui->actionEntryMoveDown->setEnabled(singleEntrySelected && !entryViewSorted && !entryViewAtBottom);
+    m_ui->actionEntryMoveUp->setEnabled(singleEntrySelected && !entryViewSorted && !entryViewAtTop
+                                        && !foreignEntrySelected);
+    m_ui->actionEntryMoveDown->setEnabled(singleEntrySelected && !entryViewSorted && !entryViewAtBottom
+                                          && !foreignEntrySelected);
     m_ui->actionEntryCopyTitle->setEnabled(singleEntryOrEditing && dbWidget->currentEntryHasTitle());
     m_ui->actionEntryCopyUsername->setEnabled(singleEntryOrEditing && dbWidget->currentEntryHasUsername());
     // NOTE: Copy password is enabled even if the selected entry's password is blank to prevent Ctrl+C
@@ -925,7 +929,7 @@ void MainWindow::updateMenuActionState()
     m_ui->actionEntryCopyNotes->setEnabled(singleEntryOrEditing && dbWidget->currentEntryHasNotes());
     m_ui->menuEntryCopyAttribute->setEnabled(singleEntryOrEditing);
     m_ui->menuEntryTotp->setEnabled(singleEntrySelected);
-    m_ui->menuTags->setEnabled(multiEntrySelected);
+    m_ui->menuTags->setEnabled(multiEntrySelected && !foreignEntrySelected);
     // Handle tear-off tags menu
     if (m_ui->menuTags->isTearOffMenuVisible()) {
         if (!databaseUnlocked) {
@@ -952,15 +956,17 @@ void MainWindow::updateMenuActionState()
     m_ui->actionEntryTotp->setEnabled(singleEntrySelected && dbWidget->currentEntryHasTotp());
     m_ui->actionEntryCopyTotp->setEnabled(singleEntrySelected);
     m_ui->actionEntryCopyPasswordTotp->setEnabled(singleEntrySelected && dbWidget->currentEntryHasTotp());
-    m_ui->actionEntrySetupTotp->setEnabled(singleEntrySelected);
+    m_ui->actionEntrySetupTotp->setEnabled(singleEntrySelected && !foreignEntrySelected);
     m_ui->actionEntryTotpQRCode->setEnabled(singleEntrySelected && dbWidget->currentEntryHasTotp());
-    m_ui->actionEntryDownloadIcon->setEnabled((multiEntrySelected && !singleEntrySelected)
-                                              || (singleEntrySelected && dbWidget->currentEntryHasUrl()));
+    m_ui->actionEntryDownloadIcon->setEnabled(
+        !foreignEntrySelected
+        && ((multiEntrySelected && !singleEntrySelected) || (singleEntrySelected && dbWidget->currentEntryHasUrl())));
 #ifdef KPXC_FEATURE_BROWSER
     m_ui->actionEntryImportPasskey->setVisible(singleEntrySelected);
-    m_ui->actionEntryImportPasskey->setEnabled(singleEntrySelected);
+    m_ui->actionEntryImportPasskey->setEnabled(singleEntrySelected && !foreignEntrySelected);
     m_ui->actionEntryRemovePasskey->setVisible(singleEntrySelected && dbWidget->currentEntryHasPasskey());
-    m_ui->actionEntryRemovePasskey->setEnabled(singleEntrySelected && dbWidget->currentEntryHasPasskey());
+    m_ui->actionEntryRemovePasskey->setEnabled(singleEntrySelected && dbWidget->currentEntryHasPasskey()
+                                               && !foreignEntrySelected);
 #endif
 #ifdef KPXC_FEATURE_SSHAGENT
     bool hasSSHKey = singleEntrySelected && sshAgent()->isEnabled() && dbWidget->currentEntryHasSshKey();

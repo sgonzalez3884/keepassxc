@@ -56,6 +56,7 @@ signals:
     void searchCanceled();
     void caseSensitiveChanged(bool state);
     void limitGroupChanged(bool state);
+    void allDatabasesChanged(bool state);
     void escapePressed();
     void downPressed();
     void enterPressed();
@@ -73,6 +74,7 @@ private slots:
     void startSearch();
     void updateCaseSensitive();
     void updateLimitGroup();
+    void updateAllDatabases();
     void toggleHelp();
     void showSearchMenu();
     void resetSearchClearTimer();
@@ -86,6 +88,7 @@ private:
     QTimer* m_clearSearchTimer;
     QAction* m_actionCaseSensitive;
     QAction* m_actionLimitGroup;
+    QAction* m_actionAllDatabases;
     QAction* m_actionWaitForEnter;
     QMenu* m_searchMenu;
 };
